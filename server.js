@@ -44,7 +44,7 @@ const seasonYear = () => { const d = new Date(); return d.getMonth() < 6 ? d.get
 
 // ---------------- players (every rostered player) ----------------
 let players = null;
-try { const p = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (Date.now() - p.t < 60 * MIN) players = p; } catch { }
+try { const p = JSON.parse(fs.readFileSync(PLAYERS_FILE, 'utf8')); if (Date.now() - p.t < 60 * MIN && p.teams) players = p; } catch { }
 async function loadPlayers(force) {
   if (players && !force && Date.now() - players.t < 60 * MIN) return players.list;
   const t = await getJSON(`${ESPN}/teams`);
@@ -56,12 +56,15 @@ async function loadPlayers(force) {
       for (const grp of r.athletes || []) for (const a of grp.items || []) out.push({
         id: String(a.id), name: a.displayName || a.fullName, pos: a.position?.abbreviation || '', team: team.abbreviation,
         teamName: team.displayName, teamId: String(team.id), jersey: a.jersey || '', status: a.injuries?.[0]?.status || '',
+        color: team.color ? '#' + team.color : '', alt: team.alternateColor ? '#' + team.alternateColor : '',
       });
     } catch { }
   });
   if (!out.length) { if (players) return players.list; throw new Error('Could not load NFL rosters from ESPN'); }
   out.sort((a, b) => a.name.localeCompare(b.name));
-  players = { t: Date.now(), list: out };
+  const teamMap = {};
+  for (const t of teams) teamMap[String(t.id)] = { id: String(t.id), abbr: t.abbreviation, name: t.displayName, short: t.shortDisplayName || t.name, color: t.color ? '#' + t.color : '#334155', alt: t.alternateColor ? '#' + t.alternateColor : '#cbd5e1' };
+  players = { t: Date.now(), list: out, teams: teamMap };
   try { fs.writeFileSync(PLAYERS_FILE, JSON.stringify(players)); } catch { }
   return out;
 }
@@ -227,6 +230,42 @@ async function buildPlayer(id) {
   return { bio: v(bio)?.athlete || v(bio), gamelog: v(log), prevlog: v(prev), overview: v(ov), usage: usage(String(id)) };
 }
 
+const POS_KEY = { QB: ['qbY', 'pass yards to QBs', p => p.ps?.[2] || 0, p => p.ps?.[1] || 0], RB: ['rbY', 'rush + rec yards to RBs', p => (p.ru?.[1] || 0) + (p.re?.[1] || 0), p => p.ru?.[0] || 0],
+  WR: ['wrY', 'receiving yards to WRs', p => p.re?.[1] || 0, p => p.re?.[3] || 0], TE: ['teY', 'receiving yards to TEs', p => p.re?.[1] || 0, p => p.re?.[3] || 0] };
+async function matchups() {
+  const L = computeLeague(); const plist = players?.list || [];
+  const byId = Object.fromEntries(plist.map(p => [p.id, p]));
+  const sb = (await cached('games:', MIN / 2, () => getJSON(`${ESPN}/scoreboard`))).data;
+  const opp = {};
+  for (const ev of sb.events || []) {
+    const c = ev.competitions?.[0]; if (!c || c.status?.type?.state === 'post') continue;
+    const [x, y] = c.competitors || []; if (!x || !y) continue;
+    opp[String(x.team.id)] = { opp: String(y.team.id), oppAbbr: y.team.abbreviation, gameId: ev.id, date: ev.date, home: x.homeAway === 'home' };
+    opp[String(y.team.id)] = { opp: String(x.team.id), oppAbbr: x.team.abbreviation, gameId: ev.id, date: ev.date, home: y.homeAway === 'home' };
+  }
+  const agg = {};
+  for (const g of Object.values(league.games)) for (const [id, p] of Object.entries(g.pl)) {
+    const me = byId[id]; if (!me || !POS_KEY[me.pos]) continue;
+    const k = POS_KEY[me.pos]; const a = agg[id] ||= { id, vol: 0, prod: 0, n: 0 };
+    a.vol += k[3](p); a.prod += k[2](p); a.n++;
+  }
+  const best = {};
+  for (const a of Object.values(agg)) {
+    const me = byId[a.id]; if (/out|reserve|^ir|suspend/i.test(me.status || '')) continue;
+    const key = me.teamId + me.pos + (me.pos === 'WR' ? '' : '');
+    if (!best[key] || a.vol > best[key].vol) best[key] = a;
+  }
+  const out = [];
+  for (const a of Object.values(best)) {
+    const me = byId[a.id], o = opp[me.teamId]; if (!o) continue;
+    const d = L.defense[o.opp]; const k = POS_KEY[me.pos][0]; const r = d?.seasonRank?.[k]; if (!r) continue;
+    out.push({ id: me.id, name: me.name, pos: me.pos, team: me.team, teamId: me.teamId, color: me.color, alt: me.alt, jersey: me.jersey, status: me.status,
+      opp: o.oppAbbr, home: o.home, gameId: o.gameId, date: o.date, metric: POS_KEY[me.pos][1], allowed: d.season[k], rank: r, avg: a.n ? a.prod / a.n : 0, games: a.n });
+  }
+  out.sort((x, y) => x.rank - y.rank || y.avg - x.avg);
+  return out.slice(0, 12);
+}
+
 // ---------------- routes ----------------
 const routes = {
   'GET /api/games': async q => cached(`games:${q.get('week') || ''}`, MIN / 2, () =>
@@ -235,6 +274,8 @@ const routes = {
   'GET /api/news': async () => cached('news', 2 * MIN, () => getJSON(`${ESPN}/news?limit=60`)),
   'GET /api/injuries': async () => cached('injuries', 5 * MIN, () => getJSON(`${ESPN}/injuries`)),
   'GET /api/players': async () => ({ data: await loadPlayers() }),
+  'GET /api/teams': async () => { await loadPlayers(); return { data: players?.teams || {} }; },
+  'GET /api/matchups': async () => cached('matchups', 5 * MIN, matchups),
   'GET /api/player': async q => cached(`p:${q.get('id')}`, 3 * MIN, () => buildPlayer(encodeURIComponent(q.get('id')))),
   'GET /api/health': async () => ({ data: { ok: true, games: Object.keys(league.games).length } }),
   'GET /api/league': async () => ({ data: { ...computeLeague(), build: { ...build }, rostersAt: players?.t || null } }),

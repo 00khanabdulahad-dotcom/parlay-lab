@@ -4,25 +4,27 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Parlay Lab</title>
+<meta name="description" content="Check any NFL player's line: last 10 games, this week's defense, usage and weather, turned into a hit chance.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-<header class="top">
-  <a class="brand" href="#games"><span class="mark">PL</span> Parlay Lab</a>
+<header class="top" id="top">
+  <a class="brand" href="#home"><span class="mark">PL</span> PARLAY LAB</a>
   <nav class="tabs" id="tabs">
+    <a href="#home" data-tab="home">Home</a>
     <a href="#games" data-tab="games">Games</a>
     <a href="#players" data-tab="players">Players</a>
     <a href="#defense" data-tab="defense">Defenses</a>
-    <a href="#news" data-tab="news">News &amp; injuries</a>
-    <a href="#slip" data-tab="slip">My parlay <b id="slipCount">0</b></a>
+    <a href="#news" data-tab="news">News</a>
   </nav>
-  <span class="small muted" id="dbStatus"></span>
+  <span class="status" id="dbStatus"></span>
+  <a class="slipbtn" href="#slip">My parlay · <b id="slipCount">0</b></a>
 </header>
 <div id="banner" class="banner" hidden></div>
-<main id="view"><p class="muted">Loading…</p></main>
-<footer class="foot">All stats from ESPN, worked out from every finished box score this season. For research only. Parlay Lab doesn't take or place bets. Always check the line in your own app.</footer>
+<main id="view"><p class="muted pad">Loading…</p></main>
+<footer class="foot">All stats from ESPN, worked out from every finished box score this season. Player art is an original illustration in team colors, not a real likeness. For research only: Parlay Lab doesn't take or place bets. Always check the line in your own app.</footer>
 <script src="/app.js"></script>
 </body>
 </html>

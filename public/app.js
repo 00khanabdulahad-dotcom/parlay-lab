@@ -64,9 +64,14 @@ function rankWords(k, r, teams = 32) {
 // Low rank = gives up a lot = friendlier for the offense. For sacks/takeaways the defense making a lot is BAD for the offense.
 const topQ = r => r <= Math.round((S.league?.teams || 32) / 4), botQ = r => r > (S.league?.teams || 32) - Math.round((S.league?.teams || 32) / 4);
 function tone(k, r) { if (!r) return ''; const good = topQ(r), bad = botQ(r); if (k === 'sacks' || k === 'take') return good ? 'bad' : bad ? 'go' : ''; return good ? 'go' : bad ? 'bad' : ''; }
+function shortRank(k, r, teams = 32) {
+  if (!r) return '';
+  if (k === 'sacks' || k === 'take') return `${ord(r)} most`;
+  return r <= teams / 2 ? `${ord(r)} most` : `${ord(teams + 1 - r)} fewest`;
+}
 function defRow(d, k, span = 'season') {
-  const r = d?.[span + 'Rank']?.[k];
-  return `<tr><td>${esc(DM[k])}</td><td class="n">${fmtM(k, d?.season?.[k])}</td><td class="n">${fmtM(k, d?.last4?.[k])}</td><td class="n"><span class="pill ${tone(k, d?.seasonRank?.[k])}">${esc(rankWords(k, d?.seasonRank?.[k], S.league?.teams || 32))}</span></td></tr>`;
+  const r = d?.seasonRank?.[k];
+  return `<tr><td>${esc(DM[k])}</td><td class="n">${fmtM(k, d?.season?.[k])}</td><td class="n">${fmtM(k, d?.last4?.[k])}</td><td class="n"><span class="pill ${tone(k, r)}" title="${esc(rankWords(k, r, S.league?.teams || 32))}">${esc(shortRank(k, r, S.league?.teams || 32))}</span></td></tr>`;
 }
 
 // ================= stats for the line checker =================
@@ -116,6 +121,166 @@ function statVal(L, row, key) {
 }
 const hasStat = (L, key) => L.rows.some(r => statVal(L, r, key) != null);
 
+function playerSVG(o) {
+  const p = o.primary || '#334155';
+  const v = { primary: p, secondary: o.secondary || '#cbd5e1', number: esc(o.number || ''), light: shade(p, 0.4), dark: shade(p, -0.35), deep: shade(p, -0.65), rim: shade(p, 0.75),
+    uid: 'pf' + (o.uid || Math.random().toString(36).slice(2, 8)), flipT: o.flip ? 'translate(400 0) scale(-1 1)' : 'translate(0 0)', numX: o.flip ? '194' : '206', numT: o.flip ? 'skewY(3)' : 'skewY(-3)' };
+  return `<svg viewBox="0 0 400 480" role="img" aria-label="Illustrated football player in team colors">
+  <defs>
+    <radialGradient id="${v.uid}shell" cx="0.32" cy="0.26" r="0.85"><stop offset="0" stop-color="#ffffff" stop-opacity="0.95"></stop><stop offset="0.12" stop-color="${v.light}"></stop><stop offset="0.5" stop-color="${v.primary}"></stop><stop offset="0.85" stop-color="${v.dark}"></stop><stop offset="1" stop-color="${v.deep}"></stop></radialGradient>
+    <linearGradient id="${v.uid}jersey" x1="0.2" y1="0" x2="0.8" y2="1"><stop offset="0" stop-color="${v.light}"></stop><stop offset="0.45" stop-color="${v.primary}"></stop><stop offset="1" stop-color="${v.deep}"></stop></linearGradient>
+    <linearGradient id="${v.uid}visor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#1b2430"></stop><stop offset="0.35" stop-color="#3a2a5e"></stop><stop offset="0.6" stop-color="#0d3550"></stop><stop offset="1" stop-color="#05070b"></stop></linearGradient>
+    <linearGradient id="${v.uid}refl" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#ffffff" stop-opacity="0"></stop><stop offset="0.5" stop-color="#ffffff" stop-opacity="0.75"></stop><stop offset="1" stop-color="#ffffff" stop-opacity="0"></stop></linearGradient>
+    <linearGradient id="${v.uid}metal" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbfcfd"></stop><stop offset="0.5" stop-color="#b9c2cb"></stop><stop offset="1" stop-color="#6f7a85"></stop></linearGradient>
+    <linearGradient id="${v.uid}gaiter" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0b0d10"></stop><stop offset="0.5" stop-color="#2a2f36"></stop><stop offset="1" stop-color="#0b0d10"></stop></linearGradient>
+    <filter id="${v.uid}soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"></feGaussianBlur></filter>
+    <filter id="${v.uid}mesh" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="2" result="n"></feTurbulence><feColorMatrix in="n" type="saturate" values="0"></feColorMatrix><feComponentTransfer><feFuncA type="table" tableValues="0 0.14"></feFuncA></feComponentTransfer><feComposite in2="SourceGraphic" operator="in"></feComposite></filter>
+    <clipPath id="${v.uid}body"><path d="M14 480 C16 420 30 372 70 344 C104 320 148 310 200 308 C252 310 296 320 330 344 C370 372 384 420 386 480 Z"></path></clipPath>
+  </defs>
+  <g transform="${v.flipT}">
+
+  <path d="M14 480 C16 420 30 372 70 344 C104 320 148 310 200 308 C252 310 296 320 330 344 C370 372 384 420 386 480 Z" fill="url(#${v.uid}jersey)"></path>
+  <g clip-path="url(#${v.uid}body)">
+    <rect x="0" y="300" width="400" height="180" fill="#ffffff" filter="url(#${v.uid}mesh)"></rect>
+    <path d="M26 470 C40 410 66 372 104 352 L120 396 C90 414 70 440 60 480 Z" fill="${v.deep}" opacity="0.35"></path>
+    <path d="M374 470 C360 410 334 372 296 352 L280 396 C310 414 330 440 340 480 Z" fill="${v.deep}" opacity="0.55"></path>
+    <path d="M30 430 C52 404 80 388 108 380" fill="none" stroke="${v.secondary}" stroke-width="10"></path>
+    <path d="M30 446 C52 420 80 404 110 396" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.85"></path>
+    <path d="M370 430 C348 404 320 388 292 380" fill="none" stroke="${v.secondary}" stroke-width="10"></path>
+    <path d="M370 446 C348 420 320 404 290 396" fill="none" stroke="#ffffff" stroke-width="5" opacity="0.7"></path>
+    <ellipse cx="200" cy="318" rx="130" ry="26" fill="#000000" opacity="0.45" filter="url(#${v.uid}soft)"></ellipse>
+    <path d="M60 352 C110 330 150 324 200 324 C250 324 290 330 340 352" fill="none" stroke="#ffffff" stroke-width="3" opacity="0.35"></path>
+  </g>
+  <path d="M150 306 C162 330 180 344 200 348 C220 344 238 330 250 306 C234 318 218 324 200 324 C182 324 166 318 150 306 Z" fill="${v.secondary}"></path>
+
+  <path d="M150 236 C150 270 160 300 176 318 L238 318 C254 300 262 270 262 236 Z" fill="url(#${v.uid}gaiter)"></path>
+  <ellipse cx="208" cy="268" rx="112" ry="20" fill="#000000" opacity="0.5" filter="url(#${v.uid}soft)"></ellipse>
+
+  <g transform="translate(30 40) scale(0.85)">
+  <path d="M78 176 C76 92 136 38 214 36 C296 36 344 96 344 168 C344 214 328 248 300 266 C268 280 214 284 170 276 C118 266 80 230 78 176 Z" fill="url(#${v.uid}shell)"></path>
+  <path d="M78 176 C76 92 136 38 214 36" fill="none" stroke="${v.rim}" stroke-width="5" opacity="0.9"></path>
+  <path d="M144 62 C184 40 248 38 292 62 L286 80 C246 60 192 62 152 84 Z" fill="${v.secondary}"></path>
+  <path d="M146 64 C186 44 246 42 288 64" fill="none" stroke="#ffffff" stroke-width="2" opacity="0.6"></path>
+  <ellipse cx="150" cy="104" rx="46" ry="22" fill="#ffffff" opacity="0.55" transform="rotate(-32 150 104)" filter="url(#${v.uid}soft)"></ellipse>
+  <path d="M120 96 C138 74 160 62 188 56" fill="none" stroke="#ffffff" stroke-width="6" stroke-linecap="round" opacity="0.8"></path>
+  <path d="M92 214 C108 244 132 260 166 270 L176 248 C148 240 124 226 108 204 Z" fill="${v.deep}" opacity="0.7"></path>
+  <ellipse cx="152" cy="196" rx="19" ry="17" fill="${v.deep}"></ellipse>
+  <ellipse cx="152" cy="196" rx="9" ry="8" fill="#0b0d10"></ellipse>
+  <path d="M164 182 C200 168 216 176 222 196" fill="none" stroke="${v.deep}" stroke-width="3" opacity="0.6"></path>
+
+  <path d="M222 146 C262 134 310 140 346 158 C352 184 348 210 334 228 C298 216 260 214 228 218 C216 196 214 170 222 146 Z" fill="url(#${v.uid}visor)"></path>
+  <path d="M236 154 C270 146 306 150 334 164" fill="none" stroke="url(#${v.uid}refl)" stroke-width="7" stroke-linecap="round"></path>
+  <path d="M244 200 C270 196 300 198 326 206" fill="none" stroke="#7ad7ff" stroke-width="2" opacity="0.5"></path>
+
+  <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M220 146 C206 176 208 208 224 220 L352 236" stroke="#4a545e" stroke-width="12"></path>
+    <path d="M220 146 C206 176 208 208 224 220 L352 236" stroke="url(#${v.uid}metal)" stroke-width="8"></path>
+    <path d="M230 254 L344 266" stroke="#4a545e" stroke-width="12"></path>
+    <path d="M230 254 L344 266" stroke="url(#${v.uid}metal)" stroke-width="8"></path>
+    <path d="M224 220 C226 236 228 246 230 254" stroke="#4a545e" stroke-width="12"></path>
+    <path d="M224 220 C226 236 228 246 230 254" stroke="url(#${v.uid}metal)" stroke-width="8"></path>
+    <path d="M268 224 L272 260" stroke="#4a545e" stroke-width="11"></path>
+    <path d="M268 224 L272 260" stroke="url(#${v.uid}metal)" stroke-width="7"></path>
+    <path d="M312 230 L314 262" stroke="#4a545e" stroke-width="11"></path>
+    <path d="M312 230 L314 262" stroke="url(#${v.uid}metal)" stroke-width="7"></path>
+    <path d="M222 148 C208 176 210 206 224 218" stroke="#ffffff" stroke-width="2.5" opacity="0.8"></path>
+    <path d="M226 219 L350 234" stroke="#ffffff" stroke-width="2.5" opacity="0.8"></path>
+  </g>
+  <path d="M176 250 C204 276 246 284 282 280" fill="none" stroke="#14171b" stroke-width="7" stroke-linecap="round"></path>
+  <ellipse cx="282" cy="280" rx="15" ry="9" fill="#cfd6dd"></ellipse>
+  </g>
+  </g>
+  <text x="${v.numX}" y="458" text-anchor="middle" font-family="Oswald, sans-serif" font-weight="700" font-size="104" fill="#ffffff" stroke="${v.secondary}" stroke-width="6" paint-order="stroke" transform="${v.numT}" opacity="0.96">${v.number}</text>
+</svg>`;
+}
+
+// ================= team theme =================
+function shade(hex, amt) {
+  const h = String(hex || '#334155').replace('#', ''); const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+  if (!isFinite(n)) return '#334155';
+  const f = c => Math.max(0, Math.min(255, Math.round(c + (amt > 0 ? (255 - c) * amt : c * amt))));
+  const r = f(n >> 16), g = f((n >> 8) & 255), b = f(n & 255);
+  return '#' + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
+}
+const luma = hex => { const n = parseInt(String(hex).replace('#', ''), 16); if (!isFinite(n)) return 0.3; const r = n >> 16, g = (n >> 8) & 255, b = n & 255; return (0.2126 * r + 0.7152 * g + 0.0722 * b) / 255; };
+const hexOf = c => !c ? '' : String(c).startsWith('#') ? c : '#' + c;
+function setTheme(color, alt) {
+  let p = hexOf(color) || '#0b2a4a'; if (luma(p) > 0.62) p = shade(p, -0.45);
+  let a = hexOf(alt); if (!a || luma(a) < 0.18 || luma(a) > 0.95 || a.toLowerCase() === p.toLowerCase()) a = shade(p, 0.6);
+  const st = document.documentElement.style;
+  st.setProperty('--team', p); st.setProperty('--team2', a); st.setProperty('--team-l', shade(p, 0.35)); st.setProperty('--team-d', shade(p, -0.5));
+}
+function resetTheme() { const st = document.documentElement.style; for (const k of ['--team', '--team2', '--team-l', '--team-d']) st.removeProperty(k); }
+async function loadTeams() { if (!S.teams) S.teams = (await api('/api/teams')).data; return S.teams; }
+const teamColor = t => hexOf(t?.color) || S.teams?.[String(t?.id)]?.color || '#94a3b8';
+
+// ================= home =================
+async function renderHome() {
+  resetTheme();
+  view.innerHTML = `
+  <section class="hhero">
+    <div class="photo" id="hphoto"></div><div class="shade"></div><div class="sheen"></div>
+    <div class="hin">
+      <div style="animation:up .8s ease both">
+        <span class="eyebrow">NFL STATS · MATCHUPS · LINES</span>
+        <div class="headline">Know if it hits<br><em>before you pick.</em></div>
+        <p class="lead">Type any player's line. Parlay Lab checks his last 10 games, this week's defense, his role in the offense and the weather, then gives you a hit chance.</p>
+        <div class="bigsearch">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#0f172a" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="M20 20l-4-4"></path></svg>
+          <input id="hq" placeholder="Search any player, e.g. Jahmyr Gibbs" autocomplete="off" aria-label="Search any player">
+          <span class="go">Check a line</span>
+          <div class="suggest" id="hs" hidden></div>
+        </div>
+        <div class="steps"><span><b>1</b>  Pick a player</span><span><b>2</b>  Type the line</span><span><b>3</b>  See the hit chance</span></div>
+      </div>
+      <div class="glass" id="hex"><div class="small" style="color:#bfe6ff;font-weight:700;letter-spacing:1px">TOP MATCHUP THIS WEEK</div><div style="margin-top:10px">${spin}</div></div>
+    </div>
+  </section>
+  <div class="ticker"><div id="tick"><span>Loading the latest…</span></div></div>
+  <div class="wrap">
+    <div class="row between"><h2 style="margin:0">Best matchups this week</h2><span class="muted small">Starters facing the defenses that give up the most to their position</span></div>
+    <div class="mgrid sec" id="mups"><p class="muted">${spin} Crunching matchups…</p></div>
+    <div class="side" style="margin-top:34px"><div><div class="row between"><h2 style="margin:0">This week's games</h2><a href="#games" class="small muted">All games →</a></div><div class="grid sec" id="hgames"></div></div>
+      <aside class="card news"><h3>Latest news</h3><div id="hnews">${spin}</div></aside></div>
+  </div>`;
+  const im = new Image(); im.onload = () => { const el = $('#hphoto'); if (el) el.style.backgroundImage = 'url(/hero.jpg)'; }; im.src = '/hero.jpg';
+  bindSearch($('#hq'), $('#hs'));
+  const [g, nw, mu] = await Promise.all([loadGames(false).catch(() => null), loadNews(false).catch(() => null), api('/api/matchups').then(j => j.data).catch(() => []), loadTeams().catch(() => null)]);
+  if (!$('#mups')) return;
+  const live = (g?.events || []).filter(e => e.competitions?.[0]?.status?.type?.state === 'in').map(e => { const { home, away } = parts(e); return `<span><b>LIVE</b>  ${esc(away.team?.abbreviation)} ${esc(away.score)} · ${esc(home.team?.abbreviation)} ${esc(home.score)}  ${esc(e.competitions[0].status.type.shortDetail)}</span>`; });
+  const heads = (nw?.articles || []).slice(0, 8).map(a => `<span>${esc(a.headline)}</span>`);
+  const items = [...live, ...heads]; $('#tick').innerHTML = (items.join('') + items.join('')) || '<span>No news right now.</span>';
+  const events = (g?.events || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
+  const upcoming = events.filter(e => e.competitions?.[0]?.status?.type?.state !== 'post');
+  $('#hgames').innerHTML = (upcoming.length ? upcoming : events).slice(0, 6).map(gameCard).join('') || '<p class="muted">No games this week.</p>';
+  bindGameCards();
+  $('#hnews').innerHTML = newsList((nw?.articles || []).slice(0, 7));
+  const teams = S.league?.teams || 32;
+  if (!mu.length) { $('#mups').innerHTML = `<p class="muted">${S.league?.build?.running ? 'Still crunching this season\'s box scores. Check back in a minute.' : 'No upcoming games to rank yet.'}</p>`; $('#hex').innerHTML = '<div class="small" style="color:#bfe6ff">Search a player to check a line.</div>'; return; }
+  $('#mups').innerHTML = mu.slice(0, 8).map((m, i) => `<a class="mcard" href="#player-${esc(m.id)}" style="animation-delay:${(i * 0.06).toFixed(2)}s">
+    <div class="mtop" style="background:linear-gradient(135deg, ${shade(m.color, 0.35)}, ${esc(m.color || '#334155')})"><div class="mini">${playerSVG({ primary: m.color, secondary: m.alt, number: m.jersey, uid: 'm' + i })}</div><span class="tag">${esc(m.pos)} · ${esc(m.team)}</span></div>
+    <div class="mbody"><b>${esc(m.name)}</b><p>${m.home ? 'vs' : '@'} ${esc(m.opp)}: allows ${f1(m.allowed)} ${esc(m.metric)} a game (${rankWords('x', m.rank, teams)})</p><p>He averages ${f1(m.avg)} in that stat</p></div></a>`).join('');
+  const t = mu[0], score = Math.round(100 * (1 - (t.rank - 1) / Math.max(1, teams - 1)));
+  $('#hex').innerHTML = `<div class="row between"><div class="small" style="color:#bfe6ff;font-weight:700;letter-spacing:1px">TOP MATCHUP THIS WEEK</div><div class="small" style="color:#bfe6ff">${t.home ? 'vs' : '@'} ${esc(t.opp)}</div></div>
+    <div class="disp" style="font-size:26px;font-weight:700;margin-top:6px">${esc(t.name)}</div>
+    <div class="row" style="margin-top:12px;gap:16px;flex-wrap:nowrap"><div class="ringbox" style="width:120px;height:120px;flex:none"><svg viewBox="0 0 210 210" style="width:120px;height:120px" aria-hidden="true"><circle cx="105" cy="105" r="90" fill="none" stroke="rgba(255,255,255,.2)" stroke-width="18"></circle><circle class="arc" cx="105" cy="105" r="90" fill="none" stroke="#5fd4ff" stroke-width="18" stroke-linecap="round" stroke-dasharray="565" stroke-dashoffset="${Math.round(565 * (1 - score / 100))}"></circle></svg><div class="mid"><b style="color:#fff;font-size:34px">${score}</b><small style="color:#bfe6ff">matchup</small></div></div>
+    <div class="small" style="display:grid;gap:6px"><div>${esc(t.opp)} allows the ${ord(t.rank)}-most ${esc(t.metric)}</div><div>He averages ${f1(t.avg)} a game</div></div></div>
+    <a href="#player-${esc(t.id)}" style="display:block;margin-top:14px;padding:10px 12px;border-radius:12px;background:rgba(125,255,176,.18);font-size:13px;font-weight:700;text-decoration:none">Check his line →</a>`;
+}
+function bindSearch(input, box) {
+  if (!input) return;
+  let ps = null; loadPlayers().then(x => { ps = x; }).catch(() => { });
+  const draw = () => {
+    const q = norm(input.value); if (!q || !ps) { box.hidden = true; return; }
+    const hits = ps.filter(p => ['QB', 'RB', 'WR', 'TE', 'FB', 'K'].includes(p.pos) && (norm(p.name).includes(q) || norm(p.team) === q)).slice(0, 7);
+    box.hidden = !hits.length;
+    box.innerHTML = hits.map(p => `<button type="button" data-pid="${esc(p.id)}"><span><i class="dot" style="display:inline-block;width:12px;height:12px;border-radius:4px;margin-right:8px;background:${esc(p.color || '#94a3b8')}"></i>${esc(p.name)}</span><span class="small muted">${esc(p.pos)} · ${esc(p.team)}</span></button>`).join('');
+    box.querySelectorAll('[data-pid]').forEach(b => b.onclick = () => { location.hash = 'player-' + b.dataset.pid; });
+  };
+  input.oninput = draw;
+  input.onkeydown = e => { if (e.key === 'Enter') { const f = box.querySelector('[data-pid]'); if (f) f.click(); else location.hash = 'players'; } };
+}
+
 // ================= games board =================
 function parts(ev) {
   const c = ev.competitions?.[0] || {};
@@ -128,31 +293,118 @@ function weatherTxt(ev, c) {
 }
 async function renderGames() {
   view.innerHTML = `<p class="muted">${spin} Loading this week's games…</p>`;
-  const g = await loadGames(true); loadLeague().catch(() => { });
+  const [g] = await Promise.all([loadGames(true), loadTeams().catch(() => null)]); loadLeague().catch(() => { });
   const weekNo = g.week?.number || S.week || '';
   const events = (g.events || []).slice().sort((a, b) => new Date(a.date) - new Date(b.date));
   const opts = Array.from({ length: 18 }, (_, i) => `<option value="${i + 1}" ${String(i + 1) === String(weekNo) ? 'selected' : ''}>Week ${i + 1}</option>`).join('');
-  view.innerHTML = `<div class="row between"><h1>Week ${esc(weekNo)}</h1><select id="week" aria-label="Week">${opts}</select></div>
-  <p class="muted">Tap a game for injuries, defense matchups, coaching tendencies and news. Scores update every minute.</p>
-  <div class="grid">${events.map(gameCard).join('') || '<p class="muted">No games this week.</p>'}</div>`;
+  view.innerHTML = `<div class="row between"><h1>Week ${esc(weekNo)}</h1><select id="week" aria-label="Week" style="width:auto">${opts}</select></div>
+  <p class="muted">Tap a game for injuries, how each defense plays, coaching tendencies and news. Scores update every minute.</p>
+  <div class="grid sec">${events.map(gameCard).join('') || '<p class="muted">No games this week.</p>'}</div>`;
   $('#week').onchange = e => { S.week = e.target.value; renderGames(); };
-  view.querySelectorAll('[data-game]').forEach(el => { el.onclick = () => { location.hash = 'game-' + el.dataset.game; }; el.onkeydown = e => { if (e.key === 'Enter') el.onclick(); }; });
+  bindGameCards();
 }
-function gameCard(ev) {
+function bindGameCards() { view.querySelectorAll('[data-game]').forEach(el => { el.onclick = () => { location.hash = 'game-' + el.dataset.game; }; el.onkeydown = e => { if (e.key === 'Enter') el.onclick(); }; }); }
+function gameCard(ev, i = 0) {
   const { c, home, away } = parts(ev);
   const st = c.status?.type || ev.status?.type || {}, live = st.state === 'in', done = st.state === 'post';
-  const t = x => `<div class="team">${img(x.team?.logo)}<span>${esc(x.team?.displayName)} <span class="rec">${esc(x.records?.[0]?.summary || '')}</span></span></div><div class="score">${live || done ? esc(x.score) : ''}</div>`;
+  const c1 = teamColor(away.team), c2 = teamColor(home.team);
+  const row = x => `<div class="team"><i style="background:${esc(teamColor(x.team))}"></i><span>${esc(x.team?.displayName)} <span class="rec">${esc(x.records?.[0]?.summary || '')}</span></span><b class="score">${live || done ? esc(x.score) : ''}</b></div>`;
   const o = c.odds?.[0];
-  return `<article class="card click" data-game="${esc(ev.id)}" tabindex="0" role="link">
-    <div class="row between small muted"><span>${live ? '<span class="pill bad">LIVE</span> ' : ''}${esc(live || done ? st.shortDetail : kick(ev.date))}</span><span>${esc(weatherTxt(ev, c))}</span></div>
-    <div class="match">${t(away)}${t(home)}</div>
-    ${o ? `<p class="small muted" style="margin:10px 0 0">Line: ${esc(o.details || '')}${o.overUnder ? ' · O/U ' + esc(o.overUnder) : ''}</p>` : ''}</article>`;
+  return `<article class="gcard" data-game="${esc(ev.id)}" tabindex="0" role="link" style="animation-delay:${(i * 0.04).toFixed(2)}s">
+    <div class="gstripe" style="background:linear-gradient(90deg, ${esc(c1)} 50%, ${esc(c2)} 50%)"></div>
+    <div class="gbody"><div class="row between small" style="font-weight:600"><span class="${live ? 'miss' : ''}">${live ? 'LIVE · ' : ''}${esc(live || done ? st.shortDetail : kick(ev.date))}</span><span class="muted">${esc(weatherTxt(ev, c))}</span></div>
+    ${row(away)}${row(home)}
+    ${o ? `<div class="small muted">Line: ${esc(o.details || '')}${o.overUnder ? ' · O/U ' + esc(o.overUnder) : ''}</div>` : ''}</div></article>`;
+}
+
+// ================= player page =================
+async function renderPlayer(id) {
+  view.innerHTML = `<div class="wrap"><p class="muted">${spin} Loading player…</p></div>`;
+  const [pj, ps, L] = await Promise.all([api('/api/player?id=' + encodeURIComponent(id)), loadPlayers().catch(() => []), loadLeague(), loadGames(false).catch(() => null), loadTeams().catch(() => null)]);
+  const { bio, gamelog, prevlog, overview, usage } = pj.data;
+  const me = ps.find(p => String(p.id) === String(id)) || {};
+  const P = { id, name: bio?.displayName || me.name || 'Player', pos: bio?.position?.abbreviation || me.pos || '', teamId: String(bio?.team?.id || me.teamId || ''),
+    teamName: bio?.team?.displayName || me.teamName || '', teamAbbr: bio?.team?.abbreviation || me.team || '', inj: bio?.injuries?.[0], jersey: bio?.jersey || me.jersey || '' };
+  P.status = P.inj?.status || me.status || '';
+  const tm = S.teams?.[P.teamId] || {};
+  P.color = hexOf(bio?.team?.color) || me.color || tm.color || '#0b2a4a'; P.alt = hexOf(bio?.team?.alternateColor) || me.alt || tm.alt || '#cbd5e1';
+  setTheme(P.color, P.alt);
+  const LG = parseLog(gamelog), PREV = parseLog(prevlog);
+  const ev = (S.games?.events || []).find(e => e.competitions?.[0]?.competitors?.some(c => String(c.team?.id) === P.teamId));
+  const G = ev ? (() => { const { c, home, away } = parts(ev); const mine = String(home.team?.id) === P.teamId; const opp = mine ? away : home;
+    return { ev, c, home: mine, opp: opp.team, oppId: String(opp.team?.id), weather: ev.weather, indoor: !!c.venue?.indoor, started: (c.status?.type?.state || 'pre') !== 'pre' }; })() : null;
+  const D = G ? L.defense?.[G.oppId] : null;
+  const choices = STATS.filter(([k]) => hasStat(LG, k));
+  P.ctx = { LG, PREV, G, D, usage, L };
+  const def = choices.find(([k]) => k === ({ QB: 'passingYards', RB: 'rushingYards', WR: 'receivingYards', TE: 'receivingYards' }[P.pos])) || choices[0];
+  const mainAvg = def ? avg(LG.rows.map(r => statVal(LG, r, def[0])).filter(v => v != null)) : null;
+  const words = P.name.split(' '), first = words.length > 1 ? words.slice(0, -1).join(' ') : '', last = words[words.length - 1];
+  const stCls = !P.status ? 'ok' : injBad(P.status) ? 'no' : 'q';
+  view.innerHTML = `
+  <section class="phero">
+    <div class="lines"></div><div class="beam" style="left:58%"></div><div class="beam b2" style="left:84%"></div><div class="sheen"></div>
+    <div class="pin">
+      <div>
+        <div class="chips"><span class="chip">${esc(P.pos)} · ${esc(P.teamName)}</span><span class="chip ${stCls}">${esc(P.status || 'Healthy')}${P.inj?.type?.description ? ' · ' + esc(P.inj.type.description) : ''}</span></div>
+        <div class="pname" style="margin-top:14px">${first ? esc(first) + '<br>' : ''}${esc(last)}</div>
+        <div class="facts">
+          <div><small>This week</small><b>${G ? `${G.home ? 'vs' : '@'} ${esc(G.opp?.shortDisplayName || G.opp?.displayName || '')} · ${esc(kick(G.ev.date))}` : 'No game (bye)'}</b></div>
+          ${G ? `<div><small>Weather</small><b>${esc(weatherTxt(G.ev, G.c) || 'Not posted yet')}</b></div>` : ''}
+          ${def && mainAvg != null ? `<div><small>Season</small><b>${f1(mainAvg)} ${esc(def[1].toLowerCase())}/g</b></div>` : ''}
+        </div>
+      </div>
+      <div class="fig">${playerSVG({ primary: P.color, secondary: P.alt, number: P.jersey, uid: 'hero' })}</div>
+    </div>
+    <div class="fade"></div>
+  </section>
+  <div class="ticker"><div id="ptick"><span>Loading his latest news…</span></div></div>
+  <div class="wrap">
+    <div class="side">
+      <section class="card"><h2>Check a line</h2>
+        ${choices.length ? `<div class="form">
+          <label>Stat<select id="cs">${choices.map(([k, l]) => `<option value="${k}" ${k === def[0] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
+          <label>Line<input id="cl" type="number" step="0.5" inputmode="decimal" placeholder="e.g. 64.5"></label>
+          <label>Pick<span class="seg" id="side"><button type="button" class="on" data-s="over">Over</button><button type="button" data-s="under">Under</button></span></label>
+          <label>Odds (optional)<input id="co" type="text" inputmode="numeric" placeholder="-115" maxlength="6"></label></div>
+          <div id="check"></div>` : '<p class="muted">No games played yet this season, so there is nothing to check against.</p>'}
+      </section>
+      <aside style="display:grid;gap:18px;align-content:start">
+        <section class="card"><h3>${G ? `${esc(G.opp?.abbreviation)} defense vs ${esc(P.pos || 'his position')}` : 'Opponent defense'}</h3>${G ? (D ? oppDefense(D, P.pos) : `<p class="muted">${L.build?.running ? 'Still crunching box scores…' : 'No data yet.'}</p>`) : '<p class="muted">No game this week.</p>'}</section>
+        <section class="card"><h3>Usage</h3>${usageBlock(usage, P.pos)}</section>
+      </aside>
+    </div>
+    <section class="card sec"><div class="row between"><h3 style="margin:0">Splits</h3><select id="ss" aria-label="Stat for splits" style="width:auto">${choices.map(([k, l]) => `<option value="${k}" ${k === def?.[0] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div><div id="splits" class="sec"></div></section>
+    <section class="card sec"><h3>Game log this season</h3>${logTable(LG)}</section>
+    ${splitTable(overview)}
+    <section class="card sec news"><h3>Latest on ${esc(P.name)}</h3><div id="pnews">${spin}</div></section>
+  </div>`;
+
+  if (choices.length) {
+    let side = 'over';
+    const run = () => { $('#check').innerHTML = checkBlock(P, $('#cs').value, num($('#cl').value), side, $('#co').value); bindAdd(P, side); };
+    $('#cs').onchange = run; $('#cl').oninput = run; $('#co').oninput = run;
+    $('#side').querySelectorAll('button').forEach(b => b.onclick = () => { side = b.dataset.s; $('#side').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); run(); });
+    run();
+    const drawSplits = () => { $('#splits').innerHTML = splitsBlock(P, $('#ss').value); };
+    $('#ss').onchange = drawSplits; drawSplits();
+  }
+  const arts = (overview?.news || []).slice(0, 5);
+  loadNews().then(nw => {
+    const lastN = norm(last), firstN = words[0];
+    const mine = (nw.articles || []).filter(a => norm(a.headline + ' ' + a.description).includes(lastN) && (a.headline + ' ' + a.description).includes(firstN));
+    const teamN = (nw.articles || []).filter(a => P.teamName && (a.headline + ' ' + a.description).includes(P.teamName.split(' ').pop()));
+    const all = [...arts, ...mine];
+    if ($('#pnews')) $('#pnews').innerHTML = newsList(all.slice(0, 8));
+    const tick = [...all, ...teamN].slice(0, 8).map(a => `<span>${esc(a.headline)}</span>`);
+    if (G) tick.unshift(`<span><b>THIS WEEK</b>  ${esc(P.teamAbbr)} ${G.home ? 'vs' : '@'} ${esc(G.opp?.abbreviation)} · ${esc(kick(G.ev.date))}</span>`);
+    if ($('#ptick')) $('#ptick').innerHTML = tick.join('') + tick.join('');
+  }).catch(() => { if ($('#pnews')) $('#pnews').innerHTML = newsList(arts); });
 }
 
 // ================= single game =================
 async function renderGame(id) {
   view.innerHTML = `<p class="muted">${spin} Loading matchup…</p>`;
-  const [sj, L] = await Promise.all([api('/api/game?id=' + encodeURIComponent(id)), loadLeague(), loadGames(false).catch(() => null)]);
+  const [sj, L] = await Promise.all([api('/api/game?id=' + encodeURIComponent(id)), loadLeague(), loadGames(false).catch(() => null), loadTeams().catch(() => null)]);
   const s = sj.data, comp = s.header?.competitions?.[0] || {};
   const home = comp.competitors?.find(c => c.homeAway === 'home') || {}, away = comp.competitors?.find(c => c.homeAway === 'away') || {};
   const ev = (S.games?.events || []).find(e => String(e.id) === String(id));
@@ -162,11 +414,11 @@ async function renderGame(id) {
   const line = s.pickcenter?.[0];
   const A = away.team || {}, H = home.team || {};
   view.innerHTML = `<p><a href="#games" class="muted">← All games</a></p>
-  <section class="card"><div class="hero">
-    <div class="side">${img(logo(away))}<div><h2>${esc(A.displayName)}</h2><span class="muted">${esc(away.record?.[0]?.displayValue || away.record?.[0]?.summary || '')} · away</span></div></div>
+  <section class="card"><div class="hero2">
+    <div class="tside"><i class="tbadge" style="background:${esc(teamColor(A))}">${esc(A.abbreviation)}</i><div><h2>${esc(A.displayName)}</h2><span class="muted">${esc(away.record?.[0]?.displayValue || away.record?.[0]?.summary || '')} · away</span></div></div>
     <div class="vs muted">@<br><span class="small">${esc(comp.status?.type?.shortDetail || kick(comp.date))}</span></div>
-    <div class="side r"><div><h2>${esc(H.displayName)}</h2><span class="muted">${esc(home.record?.[0]?.displayValue || home.record?.[0]?.summary || '')} · home</span></div>${img(logo(home))}</div></div>
-    ${hp != null ? `<div class="wp"><i style="width:${ap}%;background:#5b6b7c"></i><i style="width:${hp}%;background:var(--go)"></i></div>
+    <div class="tside r"><div><h2>${esc(H.displayName)}</h2><span class="muted">${esc(home.record?.[0]?.displayValue || home.record?.[0]?.summary || '')} · home</span></div><i class="tbadge" style="background:${esc(teamColor(H))}">${esc(H.abbreviation)}</i></div></div>
+    ${hp != null ? `<div class="wp"><i style="width:${ap}%;background:${esc(teamColor(A))}"></i><i style="width:${hp}%;background:${esc(teamColor(H))}"></i></div>
       <div class="row between small muted"><span>${esc(A.abbreviation)} ${f1(ap)}%</span><span>ESPN win chance</span><span>${esc(H.abbreviation)} ${f1(hp)}%</span></div>` : ''}
     <p class="small muted" style="margin:10px 0 0">${esc(venue?.fullName || '')}${venue?.address?.city ? ', ' + esc(venue.address.city) : ''}${venue?.indoor ? ' · indoors' : ''}${w ? ` · ${esc(w.temperature ?? '')}° ${esc(w.displayValue || '')}` : ev ? ' · ' + esc(weatherTxt(ev, ev.competitions?.[0])) : ''}${line ? ` · Line: ${esc(line.details || '')}${line.overUnder ? ', O/U ' + esc(line.overUnder) : ''}` : ''}</p>
   </section>
@@ -255,69 +507,12 @@ async function renderPlayers() {
   const draw = () => {
     const q = norm($('#q').value);
     const hits = ps.filter(p => (pos === 'All' || p.pos === pos) && (!q || norm(p.name).includes(q) || norm(p.team) === q || norm(p.teamName).includes(q))).slice(0, 40);
-    $('#res').innerHTML = hits.map(p => `<button class="res" data-pid="${esc(p.id)}"><span>${esc(p.name)} <span class="muted small">${esc(p.pos)} · ${esc(p.teamName)}</span></span>${p.status ? `<span class="pill ${injBad(p.status) ? 'bad' : 'warn'}">${esc(p.status)}</span>` : ''}</button>`).join('') || '<p class="muted">No match.</p>';
+    $('#res').innerHTML = hits.map(p => `<button class="res" data-pid="${esc(p.id)}"><span><i class="dot" style="background:${esc(p.color || '#94a3b8')}"></i>${esc(p.name)} <span class="muted small">${esc(p.pos)} · ${esc(p.teamName)}</span></span>${p.status ? `<span class="pill ${injBad(p.status) ? 'bad' : 'warn'}">${esc(p.status)}</span>` : ''}</button>`).join('') || '<p class="muted">No match.</p>';
     $('#res').querySelectorAll('[data-pid]').forEach(b => b.onclick = () => { location.hash = 'player-' + b.dataset.pid; });
   };
   $('#q').oninput = draw;
   $('#posF').querySelectorAll('button').forEach(b => b.onclick = () => { pos = b.dataset.pos; $('#posF').querySelectorAll('button').forEach(x => x.classList.toggle('ghost', x !== b)); draw(); });
   draw(); $('#q').focus();
-}
-
-async function renderPlayer(id) {
-  view.innerHTML = `<p class="muted">${spin} Loading player…</p>`;
-  const [pj, ps, L] = await Promise.all([api('/api/player?id=' + encodeURIComponent(id)), loadPlayers().catch(() => []), loadLeague(), loadGames(false).catch(() => null)]);
-  const { bio, gamelog, prevlog, overview, usage } = pj.data;
-  const me = ps.find(p => String(p.id) === String(id)) || {};
-  const P = { id, name: bio?.displayName || me.name || 'Player', pos: bio?.position?.abbreviation || me.pos || '', teamId: String(bio?.team?.id || me.teamId || ''),
-    teamName: bio?.team?.displayName || me.teamName || '', teamAbbr: bio?.team?.abbreviation || me.team || '', inj: bio?.injuries?.[0] };
-  P.status = P.inj?.status || me.status || '';
-  const LG = parseLog(gamelog), PREV = parseLog(prevlog);
-  // this week's game
-  const ev = (S.games?.events || []).find(e => e.competitions?.[0]?.competitors?.some(c => String(c.team?.id) === P.teamId));
-  const G = ev ? (() => { const { c, home, away } = parts(ev); const mine = String(home.team?.id) === P.teamId; const opp = mine ? away : home;
-    return { ev, c, home: mine, opp: opp.team, oppId: String(opp.team?.id), weather: ev.weather, indoor: !!c.venue?.indoor, started: (c.status?.type?.state || 'pre') !== 'pre' }; })() : null;
-  const D = G ? L.defense?.[G.oppId] : null;
-  const choices = STATS.filter(([k]) => hasStat(LG, k));
-  P.ctx = { LG, PREV, G, D, usage, L };
-  const def = choices.find(([k]) => k === ({ QB: 'passingYards', RB: 'rushingYards', WR: 'receivingYards', TE: 'receivingYards' }[P.pos])) || choices[0];
-  view.innerHTML = `<p><a href="#players" class="muted">← All players</a></p>
-  <section class="card"><div class="row between"><div class="row">${img(bio?.headshot?.href, 'head')}
-    <div><h1>${esc(P.name)}</h1><span class="muted">${esc(P.pos)} · ${esc(P.teamName)}${bio?.age ? ' · age ' + esc(bio.age) : ''}${bio?.experience?.years != null ? ' · ' + esc(bio.experience.years) + ' yr exp' : ''}</span></div></div>
-    ${P.status ? `<span class="pill ${injBad(P.status) ? 'bad' : 'warn'}">${esc(P.status)}${P.inj?.type?.description ? ' · ' + esc(P.inj.type.description) : ''}</span>` : '<span class="pill go">No injury listed</span>'}</div>
-    <p class="small muted" style="margin:10px 0 0">${G ? `This week: ${G.home ? 'vs' : '@'} <b>${esc(G.opp?.displayName)}</b> · <a href="#game-${esc(G.ev.id)}">${esc(kick(G.ev.date))}</a> · ${esc(weatherTxt(G.ev, G.c) || 'weather not posted yet')}` : 'No game found this week (bye week, or the schedule isn\'t out yet).'}</p></section>
-
-  <section class="sec card hl"><h2>Check a line</h2><p class="muted small">Type the line and odds from your sportsbook app.</p>
-    ${choices.length ? `<div class="form">
-      <label>Stat<select id="cs">${choices.map(([k, l]) => `<option value="${k}" ${k === def[0] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
-      <label>Line<input id="cl" type="number" step="0.5" inputmode="decimal" placeholder="e.g. 64.5"></label>
-      <label>Pick<span class="seg" id="side"><button type="button" class="on" data-s="over">Over</button><button type="button" data-s="under">Under</button></span></label>
-      <label>Odds (optional)<input id="co" type="text" inputmode="numeric" placeholder="-115" maxlength="6"></label></div>
-      <div id="check" style="margin-top:14px"></div>` : '<p class="muted">No games played yet this season, so there is nothing to check against.</p>'}</section>
-
-  <div class="two sec">
-    <section class="card"><h3>${G ? `${esc(G.opp?.abbreviation)} defense vs ${esc(P.pos || 'his position')}` : 'Opponent defense'}</h3>${G ? (D ? oppDefense(D, P.pos) : `<p class="muted">${L.build?.running ? 'Still crunching box scores…' : 'No data yet.'}</p>`) : '<p class="muted">No game this week.</p>'}</section>
-    <section class="card"><h3>Usage</h3>${usageBlock(usage, P.pos)}</section>
-  </div>
-  <section class="sec card"><h3>Splits</h3><div class="row"><select id="ss" aria-label="Stat for splits">${choices.map(([k, l]) => `<option value="${k}" ${k === def?.[0] ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></div><div id="splits"></div></section>
-  <section class="sec card"><h3>Game log this season</h3>${logTable(LG)}</section>
-  ${splitTable(overview)}
-  <section class="sec card news"><h3>Latest on ${esc(P.name)}</h3><div id="pnews">${spin}</div></section>`;
-
-  if (choices.length) {
-    let side = 'over';
-    const run = () => { $('#check').innerHTML = checkBlock(P, $('#cs').value, num($('#cl').value), side, $('#co').value); bindAdd(P, side); };
-    $('#cs').onchange = run; $('#cl').oninput = run; $('#co').oninput = run;
-    $('#side').querySelectorAll('button').forEach(b => b.onclick = () => { side = b.dataset.s; $('#side').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); run(); });
-    run();
-    const drawSplits = () => { $('#splits').innerHTML = splitsBlock(P, $('#ss').value); };
-    $('#ss').onchange = drawSplits; drawSplits();
-  }
-  const arts = (overview?.news || []).slice(0, 5);
-  loadNews().then(nw => {
-    const last = norm(P.name.split(' ').slice(-1)[0]), first = P.name.split(' ')[0];
-    const more = (nw.articles || []).filter(a => norm(a.headline + ' ' + a.description).includes(last) && (a.headline + ' ' + a.description).includes(first));
-    if ($('#pnews')) $('#pnews').innerHTML = newsList([...arts, ...more].slice(0, 8));
-  }).catch(() => { if ($('#pnews')) $('#pnews').innerHTML = newsList(arts); });
 }
 
 function oppDefense(D, pos) {
@@ -337,8 +532,8 @@ function usageBlock(u, pos) {
     ${pos === 'QB' ? `<div><small>Pass attempts / game</small><span class="num">${f1(avg(Sall.map(r => r.passAtt)))}</span></div><div><small>Last 3</small><span class="num">${f1(avg(S3.map(r => r.passAtt)))}</span></div>` : ''}
     <div><small>Carries / game</small><span class="num">${f1(cA.per)}</span></div><div><small>Share of team carries</small><span class="num">${pct(cA.share)}</span><small>Last 3: ${pct(c3.share)} ${pick === 'carries' ? trend(c3, cA) : ''}</small></div>
     <div><small>Targets / game</small><span class="num">${f1(tA.per)}</span></div><div><small>Target share</small><span class="num">${pct(tA.share)}</span><small>Last 3: ${pct(t3.share)} ${pick === 'targets' ? trend(t3, tA) : ''}</small></div></div>
-  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Game</th><th class="n">Carries</th><th class="n">Team</th><th class="n">Share</th><th class="n">Targets</th><th class="n">Team</th><th class="n">Share</th></tr></thead><tbody>
-  ${u.slice(0, 8).map(r => `<tr><td class="small">${esc(new Date(r.date).toLocaleDateString([], { month: 'numeric', day: 'numeric' }))} ${esc(r.opp)}</td><td class="n">${r.carries}</td><td class="n muted">${r.teamCarries}</td><td class="n">${pct(share(r.carries, r.teamCarries))}</td><td class="n">${r.targets}</td><td class="n muted">${r.teamTargets}</td><td class="n">${pct(share(r.targets, r.teamTargets))}</td></tr>`).join('')}</tbody></table></div>
+  <div class="scroll" style="margin-top:10px"><table><thead><tr><th>Game</th><th class="n">Carries</th><th class="n">Share</th><th class="n">Targets</th><th class="n">Share</th></tr></thead><tbody>
+  ${u.slice(0, 8).map(r => `<tr><td class="small">${esc(r.opp)}</td><td class="n">${r.carries}</td><td class="n">${pct(share(r.carries, r.teamCarries))}</td><td class="n">${r.targets}</td><td class="n">${pct(share(r.targets, r.teamTargets))}</td></tr>`).join('')}</tbody></table></div>
   <p class="small muted">Share of the team's carries and targets. Rising usage is often a better sign than one big game.</p>`;
 }
 
@@ -439,36 +634,46 @@ function checkBlock(P, stat, line, side, oddsTxt) {
   if (!E.n) return '<p class="muted">No games with this stat yet.</p>';
   const odds = num(oddsTxt), validOdds = odds != null && Math.abs(odds) >= 100;
   const implied = validOdds ? 1 / toDec(odds) : null;
-  const pro = E.sig.filter(s => s.dir > 0).length, con = E.sig.filter(s => s.dir < 0).length;
   const sideW = side === 'over' ? 'Over' : 'Under';
-  const last = E.rows.slice(0, 12).reverse(), max = Math.max(...last.map(x => x.v), line || 0, 1);
-  return `${line == null ? '<p class="muted">Type the line to see hit rates and the matchup check.</p>' : `
-    ${estBlock(E, sideW, line, implied, stat)}
-    <div class="verdict"><div><small>${sideW} ${esc(line)} hit</small><span class="big">${pct(E.r10)}</span><small>last ${Math.min(10, E.n)} games</small></div>
-      <div class="stat grow"><div><small>Last 5</small><span class="num">${pct(E.r5)}</span></div><div><small>Season</small><span class="num">${pct(E.rAll)}</span></div>
-      <div><small>Season avg</small><span class="num">${f1(E.avgAll)}</span></div><div><small>Median</small><span class="num">${f1(E.med)}</span></div>
-      <div><small>Last 5 avg</small><span class="num">${f1(E.avg5)}</span></div>${implied != null ? `<div><small>Odds imply</small><span class="num">${pct(implied, 1)}</span></div>` : ''}</div></div>
-    ${implied != null && E.r10 != null ? `<p class="small">The odds ${esc(fmtA(odds))} need it to hit <b>${pct(implied, 1)}</b> of the time to break even. He's hit it <b>${pct(E.rAll)}</b> of the time this season.</p>` : ''}
-    <h3 style="margin-top:14px">Matchup check: ${pro} for ${sideW}, ${con} against</h3>
-    <ul class="sig">${E.sig.map(s => `<li class="${s.dir > 0 ? 'hit' : s.dir < 0 ? 'miss' : ''}"><span>${s.dir > 0 ? '▲' : s.dir < 0 ? '▼' : '•'}</span> ${esc(s.txt)}</li>`).join('')}</ul>
-    ${E.warn ? `<p class="pill warn" style="white-space:normal">${esc(E.warn)}</p>` : ''}
-    <p><button id="addLeg">Add ${esc(P.name)} ${sideW.toLowerCase()} ${esc(line)} to my parlay</button></p>`}
-  <div class="bars">${line != null ? `<div class="ln" style="bottom:${(line / max) * 100}%"></div>` : ''}
-    ${last.map(x => `<div class="b" style="height:${Math.max(2, (x.v / max) * 100)}%;background:${line == null ? '#5b6b7c' : (side === 'over' ? x.v > line : x.v < line) ? 'var(--go)' : 'var(--bad)'}"><span>${esc(x.v)}</span></div>`).join('')}</div>
-  <div class="blabels">${last.map(x => `<span>${esc(x.r.opp)}</span>`).join('')}</div>
-  <p class="small muted">Each bar is one game, oldest on the left. ${line != null ? `Dashed line = ${esc(line)}. Green = your pick would have won.` : ''}</p>`;
-}
-function estBlock(E, sideW, line, implied, stat) {
-  if (E.est == null) return E.estNote ? `<p class="pill bad" style="white-space:normal">${esc(E.estNote)}</p>` : '';
-  const edge = implied != null ? E.est - implied : null;
+  const last = E.rows.slice(0, 10).reverse(), max = Math.max(...last.map(x => x.v), line || 0, 1);
+  const bars = `<div class="bars">${line != null ? `<div class="ln" style="bottom:${(line / max) * 100}%"></div>` : ''}
+    ${last.map((x, i) => `<div class="b" style="height:${Math.max(2, (x.v / max) * 100)}%;animation-delay:${(i * 0.06).toFixed(2)}s;background:${line == null ? 'var(--team-l)' : (side === 'over' ? x.v > line : x.v < line) ? 'linear-gradient(180deg, var(--team-l), var(--team))' : '#e2e8f0'}"><span>${esc(x.v)}</span></div>`).join('')}</div>
+    <div class="blabels">${last.map(x => `<span>${esc(x.r.opp)}</span>`).join('')}</div>`;
+  if (line == null) return `<p class="muted" style="margin:16px 0 8px">Type the line from your sportsbook to get his hit chance.</p>
+    <div class="stat"><div><small>Season avg</small><span class="num">${f1(E.avgAll)}</span></div><div><small>Last 5 avg</small><span class="num">${f1(E.avg5)}</span></div><div><small>Median</small><span class="num">${f1(E.med)}</span></div></div><div class="sec">${bars}</div>`;
+  const est = E.est;
+  let vCls = 'mid', vTxt;
+  if (est == null) { vCls = 'bad'; vTxt = E.estNote || 'No estimate for this one.'; }
+  else if (implied != null) {
+    const edge = est - implied;
+    vCls = edge >= 0.03 ? 'go' : edge <= -0.03 ? 'bad' : 'mid';
+    vTxt = `${vCls === 'go' ? 'Good look' : vCls === 'bad' ? 'Skip it' : 'Close call'}: odds of ${fmtA(odds)} need ${pct(implied, 1)}. Our estimate is ${Math.abs(edge * 100).toFixed(1)} points ${edge >= 0 ? 'better' : 'worse'}.`;
+  } else {
+    vCls = est >= 0.55 ? 'go' : est <= 0.45 ? 'bad' : 'mid';
+    vTxt = `${vCls === 'go' ? `Leans ${sideW.toLowerCase()}` : vCls === 'bad' ? 'Leans the other way' : 'Close to a coin flip'}. Add the odds to see if the price is worth it.`;
+  }
+  const shown = est ?? E.r10;
   const lab = STATS.find(s => s[0] === stat)?.[1]?.toLowerCase() || '';
-  return `<div class="est"><div><small>Parlay Lab estimate: ${sideW} ${esc(line)}</small><span class="huge ${E.est >= 0.55 ? 'hit' : E.est <= 0.45 ? 'miss' : ''}">${pct(E.est)}</span>
-      ${edge != null ? `<small>${edge >= 0 ? 'Above' : 'Below'} what the odds need (${pct(implied, 1)}) by <b class="${edge >= 0 ? 'hit' : 'miss'}">${Math.abs(edge * 100).toFixed(1)} pts</b></small>` : '<small>Add the odds to compare with what the sportsbook needs</small>'}</div>
-    <details><summary class="small">How this number is worked out</summary><ul class="small">
+  return `<div class="result">
+      <div class="ringbox"><svg viewBox="0 0 210 210" aria-hidden="true"><defs><linearGradient id="rg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" style="stop-color:var(--team-l)"></stop><stop offset="1" style="stop-color:var(--team)"></stop></linearGradient></defs>
+        <circle cx="105" cy="105" r="90" fill="none" stroke="#edf1f6" stroke-width="16"></circle>
+        <circle class="arc" cx="105" cy="105" r="90" fill="none" stroke="url(#rg)" stroke-width="16" stroke-linecap="round" stroke-dasharray="565" stroke-dashoffset="${Math.round(565 * (1 - (shown ?? 0)))}"></circle></svg>
+        <div class="mid"><b>${pct(shown)}</b><small>${est != null ? `chance ${sideW.toLowerCase()} hits` : `hit rate, last ${Math.min(10, E.n)}`}</small></div></div>
+      <div style="display:grid;gap:12px">
+        <div class="verdict ${vCls}">${esc(vTxt)}</div>
+        <div class="stat"><div><small>Hit last ${Math.min(10, E.n)}</small><span class="num">${E.rows.slice(0, 10).filter(x => side === 'over' ? x.v > line : x.v < line).length} of ${Math.min(10, E.n)}</span></div>
+          <div><small>Season avg</small><span class="num">${f1(E.avgAll)}</span></div><div><small>Last 5 avg</small><span class="num">${f1(E.avg5)}</span></div><div><small>Hit this season</small><span class="num">${pct(E.rAll)}</span></div></div>
+        ${bars}
+      </div></div>
+    ${est != null ? `<details class="how"><summary>How this number is worked out</summary><ul>
       <li>Starting point: <b>${f1(E.base)}</b> ${esc(lab)}, a blend of his season (45%), last 5 (35%) and last 3 (20%) games.</li>
       ${E.factors.map(f => `<li>${esc(f[0])}: × ${f[1].toFixed(2)} (${esc(f[2])})</li>`).join('')}
-      <li>Projection for this game: <b>${f1(E.proj)}</b>. The chance of clearing ${esc(line)} uses how much his games usually swing, mixed with how often he has actually cleared it.</li>
-      <li>News isn't scored automatically; injury status is. Read the headlines below before you decide.</li></ul></details></div>`;
+      <li>Projection for this game: <b>${f1(E.proj)}</b>. The chance of clearing ${esc(line)} mixes how much his games usually swing with how often he has actually cleared it.</li>
+      <li>News isn't scored automatically; injury status is. Read his headlines below.</li></ul></details>` : ''}
+    <h3 class="sec" style="margin-bottom:4px">Why: ${E.sig.filter(s => s.dir > 0).length} for, ${E.sig.filter(s => s.dir < 0).length} against</h3>
+    <ul class="sig">${E.sig.map(s => `<li class="${s.dir > 0 ? 'up' : s.dir < 0 ? 'dn' : ''}"><i>${s.dir > 0 ? '+' : s.dir < 0 ? '–' : '•'}</i><span>${esc(s.txt)}</span></li>`).join('')}</ul>
+    ${E.warn ? `<p class="verdict mid">${esc(E.warn)}</p>` : ''}
+    <button class="addbtn" id="addLeg">Add ${esc(P.name)} ${sideW.toLowerCase()} ${esc(line)} to my parlay</button>`;
 }
 function bindAdd(P, side) {
   const b = $('#addLeg'); if (!b) return;
@@ -570,21 +775,26 @@ function bindCustom() {
 
 // ================= router =================
 async function route() {
-  const h = location.hash.replace('#', '') || 'games';
+  const h = location.hash.replace('#', '') || 'home';
   const tab = h.startsWith('game') ? 'games' : h.startsWith('player') ? 'players' : h;
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
+  const hero = h === 'home' || h.startsWith('player-');
+  document.body.classList.toggle('over', hero); view.classList.toggle('wrap', !hero);
+  if (!h.startsWith('player-')) resetTheme();
   banner('');
   try {
     if (h.startsWith('game-')) await renderGame(h.slice(5));
     else if (h.startsWith('player-')) await renderPlayer(h.slice(7));
+    else if (h === 'games') await renderGames();
     else if (h === 'players') await renderPlayers();
     else if (h === 'defense') await renderDefense();
     else if (h === 'news') await renderNews();
     else if (h === 'slip') renderSlip();
-    else await renderGames();
+    else await renderHome();
     window.scrollTo(0, 0);
   } catch (e) {
-    view.innerHTML = `<p class="miss">${esc(e.message)}</p><p class="muted">Check your internet connection, and make sure the Parlay Lab Terminal window is still open.</p>`;
+    document.body.classList.remove('over'); view.classList.add('wrap');
+    view.innerHTML = `<p class="miss">${esc(e.message)}</p><p class="muted">Check your internet connection, and make sure Parlay Lab is still running.</p>`;
   }
 }
 window.addEventListener('hashchange', () => { lastUpdate = Date.now(); route(); });
@@ -594,6 +804,7 @@ let lastUpdate = Date.now(), lastTyped = 0, refreshing = false, refreshErr = fal
 document.addEventListener('input', () => { lastTyped = Date.now(); });
 const anyLive = () => (S.games?.events || []).some(e => e.competitions?.[0]?.status?.type?.state === 'in');
 function everyMs(h) {
+  if (h === 'home') return 120000;
   if (h.startsWith('game-') || h === 'games') return anyLive() ? 30000 : 60000;
   if (h === 'news') return 60000;
   if (h.startsWith('player-')) return anyLive() ? 60000 : 120000;
@@ -614,7 +825,7 @@ function restoreState(k) {
   if (k.focus) document.getElementById(k.focus)?.focus({ preventScroll: true });
 }
 async function refresh(force) {
-  const h = location.hash.replace('#', '') || 'games', every = everyMs(h);
+  const h = location.hash.replace('#', '') || 'home', every = everyMs(h);
   if (refreshing || document.hidden || (!every && !force)) return;
   if (!force && Date.now() - lastUpdate < every) return;
   if (Date.now() - lastTyped < 15000) return;          // never refresh while you're typing
@@ -628,6 +839,7 @@ async function refresh(force) {
     else if (h === 'defense') await renderDefense();
     else if (h === 'news') await renderNews();
     else if (h === 'games') await renderGames();
+    else if (h === 'home') await renderHome();
     restoreState(k); refreshErr = false;
   } catch { refreshErr = true; }                        // keep showing the last good data
   lastUpdate = Date.now(); refreshing = false; stamp();
