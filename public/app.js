@@ -776,6 +776,11 @@ function bindCustom() {
 // ================= router =================
 async function route() {
   const h = location.hash.replace('#', '') || 'home';
+  try {
+    let vid = localStorage.getItem('pl.vid');
+    if (!vid) { vid = Math.random().toString(36).slice(2, 12); localStorage.setItem('pl.vid', vid); }
+    fetch('/api/hit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ v: vid, p: h }), keepalive: true }).catch(() => { });
+  } catch { }
   const tab = h.startsWith('game') ? 'games' : h.startsWith('player') ? 'players' : h;
   document.querySelectorAll('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === tab));
   const hero = h === 'home' || h.startsWith('player-');

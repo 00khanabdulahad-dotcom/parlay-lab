@@ -266,6 +266,22 @@ async function matchups() {
   return out.slice(0, 12);
 }
 
+// ---------------- private visit log: one line per page view in the server log (no IPs, no names) ----------------
+const lastHit = new Map();
+function logVisit(body, ua) {
+  const v = String(body.v || '').replace(/[^a-z0-9]/gi, '').slice(0, 12);
+  let page = String(body.p || 'home').replace(/[^\w:-]/g, '').slice(0, 40);
+  if (!v) return;
+  const m = page.match(/^player-(\d+)$/);
+  if (m) { const pl = players?.list?.find(x => x.id === m[1]); page = 'player:' + (pl ? pl.name.replace(/[^\w .'-]/g, '') : m[1]); }
+  else if (/^game-\d+$/.test(page)) page = 'game';
+  const key = v + '|' + page, now = Date.now();
+  if (now - (lastHit.get(key) || 0) < 10000) return;
+  lastHit.set(key, now); if (lastHit.size > 5000) lastHit.clear();
+  const dev = /mobile|iphone|android/i.test(ua || '') ? 'phone' : 'computer';
+  console.log(`[visit] v=${v} page=${page} dev=${dev}`);
+}
+
 // ---------------- routes ----------------
 const routes = {
   'GET /api/games': async q => cached(`games:${q.get('week') || ''}`, MIN / 2, () =>
@@ -277,6 +293,7 @@ const routes = {
   'GET /api/teams': async () => { await loadPlayers(); return { data: players?.teams || {} }; },
   'GET /api/matchups': async () => (build.running && build.total > 20) ? { data: [] } : cached('matchups', 5 * MIN, matchups),
   'GET /api/player': async q => cached(`p:${q.get('id')}`, 3 * MIN, () => buildPlayer(encodeURIComponent(q.get('id')))),
+  'POST /api/hit': async (q, body, req) => { logVisit(body, req.headers['user-agent']); return { data: { ok: true } }; },
   'GET /api/health': async () => ({ data: { ok: true, games: Object.keys(league.games).length } }),
   'GET /api/league': async () => {
     const L = computeLeague();
@@ -294,7 +311,11 @@ const server = http.createServer(async (req, res) => {
   if (u.pathname.startsWith('/api/')) {
     const fn = routes[`${req.method} ${u.pathname}`];
     if (!fn) return send(res, 404, { error: 'Not found' });
-    try { return send(res, 200, await fn(u.searchParams)); }
+    try {
+      let body = {};
+      if (req.method === 'POST') { let raw = ''; for await (const c of req) { raw += c; if (raw.length > 2000) break; } try { body = JSON.parse(raw || '{}'); } catch { body = {}; } }
+      return send(res, 200, await fn(u.searchParams, body, req));
+    }
     catch (e) { return send(res, 502, { error: e.message }); }
   }
   const rel = u.pathname === '/' ? 'index.html' : decodeURIComponent(u.pathname).replace(/^\/+/, '');
