@@ -275,10 +275,15 @@ const routes = {
   'GET /api/injuries': async () => cached('injuries', 5 * MIN, () => getJSON(`${ESPN}/injuries`)),
   'GET /api/players': async () => ({ data: await loadPlayers() }),
   'GET /api/teams': async () => { await loadPlayers(); return { data: players?.teams || {} }; },
-  'GET /api/matchups': async () => cached('matchups', 5 * MIN, matchups),
+  'GET /api/matchups': async () => (build.running && build.total > 20) ? { data: [] } : cached('matchups', 5 * MIN, matchups),
   'GET /api/player': async q => cached(`p:${q.get('id')}`, 3 * MIN, () => buildPlayer(encodeURIComponent(q.get('id')))),
   'GET /api/health': async () => ({ data: { ok: true, games: Object.keys(league.games).length } }),
-  'GET /api/league': async () => ({ data: { ...computeLeague(), build: { ...build }, rostersAt: players?.t || null } }),
+  'GET /api/league': async () => {
+    const L = computeLeague();
+    // During a big first crunch (fresh server), rankings from a few games would mislead: hold them back.
+    const cold = build.running && build.total > 20;
+    return { data: { ...L, ...(cold ? { defense: {}, offense: {}, teams: 32 } : {}), build: { ...build }, rostersAt: players?.t || null } };
+  },
 };
 
 const TYPES = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png' };
