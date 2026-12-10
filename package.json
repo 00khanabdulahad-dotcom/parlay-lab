@@ -1,0 +1,10 @@
+{
+  "name": "parlay-lab",
+  "version": "1.0.0",
+  "description": "NFL stats and line research tool",
+  "main": "server.js",
+  "scripts": { "start": "node server.js" },
+  "engines": { "node": ">=18" },
+  "license": "UNLICENSED",
+  "private": true
+}

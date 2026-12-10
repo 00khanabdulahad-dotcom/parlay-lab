@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: parlay-lab
+    runtime: node
+    plan: free
+    buildCommand: echo "no build needed"
+    startCommand: node server.js
+    healthCheckPath: /api/health
+    envVars:
+      - key: NO_OPEN
+        value: "1"
